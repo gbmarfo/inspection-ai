@@ -23,9 +23,13 @@ import type { VisionModel } from '../data/visionModels'
 const API = '/api'
 const REQUEST_TIMEOUT_MS = 15_000
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   const controller = new AbortController()
-  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const response = await fetch(`${API}${path}`, { ...init, signal: controller.signal })
@@ -52,6 +56,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
+export function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
 export const api = {
   getOverview: () => request<OverviewStats>('/overview'),
   getImages: (options?: { folderId?: string | null; assetId?: string | null }) => {
@@ -71,7 +79,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ assetId }),
     }),
-  uploadImages: (files: FileList, options?: { folderId?: string | null; assetId?: string | null }) => {
+  uploadImages: (
+    files: FileList | File[],
+    options?: { folderId?: string | null; assetId?: string | null; runInference?: boolean },
+  ) => {
     const body = new FormData()
     Array.from(files).forEach((file) => body.append('files', file))
     if (options?.folderId !== undefined) {
@@ -80,7 +91,10 @@ export const api = {
     if (options?.assetId) {
       body.append('assetId', options.assetId)
     }
-    return request<InspectionImage[]>('/images/upload', { method: 'POST', body })
+    if (options?.runInference === false) {
+      body.append('runInference', 'false')
+    }
+    return request<InspectionImage[]>('/images/upload', { method: 'POST', body }, 120_000)
   },
   getFolders: (parentId?: string | null) => {
     const query =
@@ -142,7 +156,7 @@ export const api = {
     patch: Partial<
       Pick<
         BoundingBox,
-        'classification' | 'severity' | 'label' | 'status' | 'x' | 'y' | 'width' | 'height' | 'points'
+        'classification' | 'severity' | 'label' | 'status' | 'x' | 'y' | 'width' | 'height' | 'points' | 'outside'
       >
     >,
   ) =>

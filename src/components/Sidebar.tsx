@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FileText,
   Images,
+  PenTool,
   LayoutDashboard,
   LogOut,
   ScanEye,
@@ -39,6 +40,10 @@ const sections: SidebarSection[] = [
       { icon: Images, label: 'Images', tab: 'Images' },
       { icon: ScanEye, label: 'AI Processing', tab: 'AI Processing' },
     ],
+  },
+  {
+    title: 'Annotation',
+    items: [{ icon: PenTool, label: 'Annotation Platform', tab: 'Annotation Platform' }],
   },
   {
     title: 'Operations',

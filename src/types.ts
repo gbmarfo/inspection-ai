@@ -18,6 +18,11 @@ export type BoundingBox = {
   defaultSelected?: boolean
   faultHighlight?: boolean
   timestampMs?: number
+  // Video tracks: keyframes sharing a trackId describe one object over time.
+  trackId?: string
+  // Keyframe marking the object as gone until the next keyframe.
+  outside?: boolean
+  confidence?: number
 }
 
 export type MediaType = 'image' | 'video'
@@ -56,6 +61,7 @@ export type NavTab =
   | 'AI Processing'
   | 'Reports'
   | 'Service Requests'
+  | 'Annotation Platform'
 
 export type InspectionScheduleStatus = 'scheduled' | 'overdue' | 'completed' | 'cancelled' | 'none'
 export type InspectionSchedulePriority = 'routine' | 'urgent'

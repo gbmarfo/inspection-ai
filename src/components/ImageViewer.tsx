@@ -31,9 +31,9 @@ import {
   labelsVisibleFilter,
 } from '../utils/annotations'
 
-type SegmentClick = { x: number; y: number; label: 1 | -1 }
+export type SegmentClick = { x: number; y: number; label: 1 | -1 }
 
-type SegmentPreview = {
+export type SegmentPreview = {
   points: [number, number][]
   x: number
   y: number
@@ -65,14 +65,14 @@ type AnnotatedCanvasProps = {
   onSegmentClick: (click: SegmentClick) => void
 }
 
-type AnnotationUpdatePatch = Partial<
+export type AnnotationUpdatePatch = Partial<
   Pick<
     BoundingBox,
     'classification' | 'severity' | 'label' | 'status' | 'x' | 'y' | 'width' | 'height' | 'points'
   >
 >
 
-function contentSize(viewer: OpenSeadragon.Viewer): { width: number; height: number } | null {
+export function contentSize(viewer: OpenSeadragon.Viewer): { width: number; height: number } | null {
   const item = viewer.world.getItemAt(0)
   if (!item) return null
   const size = item.getContentSize()
@@ -80,7 +80,7 @@ function contentSize(viewer: OpenSeadragon.Viewer): { width: number; height: num
   return { width: size.x, height: size.y }
 }
 
-function AnnotationSync({
+export function AnnotationSync({
   boxes,
   imageId,
   focusAnnotationId,
@@ -169,7 +169,7 @@ function CreateAnnotationListener({
   return null
 }
 
-function AnnotationEditListener({
+export function AnnotationEditListener({
   imageId,
   onUpdateBox,
 }: {
@@ -229,7 +229,15 @@ function AnnotationEditListener({
 
 type LabelPosition = { id: string; left: number; top: number; color: string; text: string }
 
-function LabelOverlay({ boxes, showLabels }: { boxes: BoundingBox[]; showLabels: boolean }) {
+export function LabelOverlay({
+  boxes,
+  showLabels,
+  colorFor = annotationColor,
+}: {
+  boxes: BoundingBox[]
+  showLabels: boolean
+  colorFor?: (annotation: ImageAnnotation) => string
+}) {
   const viewer = useViewer()
   const annotations = useAnnotations<ImageAnnotation>()
   const [positions, setPositions] = useState<LabelPosition[]>([])
@@ -258,7 +266,7 @@ function LabelOverlay({ boxes, showLabels }: { boxes: BoundingBox[]; showLabels:
           id: annotation.id,
           left: point.x,
           top: point.y,
-          color: annotationColor(annotation),
+          color: colorFor(annotation),
           text: getBodyValue(annotation, 'tagging') ?? fallbackText.get(annotation.id) ?? '',
         })
       }
@@ -285,7 +293,7 @@ function LabelOverlay({ boxes, showLabels }: { boxes: BoundingBox[]; showLabels:
       viewer.world.removeHandler('add-item', scheduleMeasure)
       window.removeEventListener('resize', scheduleMeasure)
     }
-  }, [viewer, annotations, boxes, showLabels])
+  }, [viewer, annotations, boxes, showLabels, colorFor])
 
   if (!viewer || !showLabels || positions.length === 0) return null
 
@@ -305,7 +313,7 @@ function LabelOverlay({ boxes, showLabels }: { boxes: BoundingBox[]; showLabels:
   )
 }
 
-function SelectionSync({ mode }: { mode: AnnotationMode }) {
+export function SelectionSync({ mode }: { mode: AnnotationMode }) {
   const anno = useAnnotator<AnnotoriousImageAnnotator>()
 
   useEffect(() => {
@@ -318,7 +326,7 @@ function SelectionSync({ mode }: { mode: AnnotationMode }) {
 
 /** RITM-style click capture: left = positive, right / shift+left = negative.
  * Uses a top overlay so Annotorious SVG does not steal pointer events from the OSD canvas. */
-function InteractiveSegmentListener({
+export function InteractiveSegmentListener({
   enabled,
   onSegmentClick,
 }: {
@@ -414,7 +422,7 @@ function InteractiveSegmentListener({
   )
 }
 
-function SegmentOverlay({
+export function SegmentOverlay({
   clicks,
   preview,
 }: {
@@ -494,7 +502,7 @@ function SegmentOverlay({
   )
 }
 
-function ZoomControls() {
+export function ZoomControls() {
   const viewer = useViewer()
 
   if (!viewer) return null
