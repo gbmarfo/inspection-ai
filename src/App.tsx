@@ -15,6 +15,7 @@ import { SchedulePanel } from './components/SchedulePanel'
 import { ReportsPanel } from './components/ReportsPanel'
 import { ServiceRequestsPanel } from './components/ServiceRequestsPanel'
 import { AIProcessingToolbar } from './components/AIProcessingToolbar'
+import { PlatformApp } from './platform/PlatformApp'
 import type {
   BoundingBox,
   ImageFolder,
@@ -350,7 +351,7 @@ function App() {
           </div>
         )}
 
-        {activeTab !== 'Overview' && (
+        {activeTab !== 'Overview' && activeTab !== 'Annotation Platform' && (
           <TopBar
             activeTab={activeTab}
             onTabChange={setActiveTab}
@@ -369,6 +370,8 @@ function App() {
 
         {activeTab === 'Overview' ? (
           <OverviewPanel stats={overview} loading={overviewLoading} />
+        ) : activeTab === 'Annotation Platform' ? (
+          <PlatformApp />
         ) : activeTab === 'Assets' ? (
           <AssetsPanel
             assets={assets}
