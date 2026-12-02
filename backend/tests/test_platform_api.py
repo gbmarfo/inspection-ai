@@ -315,6 +315,21 @@ def test_propagate_follows_moving_object(client, make_video):
                        json={"fromMs": 1000, "toMs": 500}).status_code == 400
 
 
+def test_propagate_accepts_legacy_box_without_track_id(client, make_video):
+    project = create_project(client)
+    video = upload_video(client, make_video)
+    add_item(client, project["id"], video["id"])
+    client.post(
+        f"/api/images/{video['id']}/annotations",
+        json=box(id="legacy-1", timestampMs=0, x=10 / 160 * 100, y=40 / 120 * 100,
+                 width=30 / 160 * 100, height=30 / 120 * 100),
+    )
+    response = client.post(f"/api/platform/items/{video['id']}/tracks/legacy-1/propagate",
+                           json={"fromMs": 0, "toMs": 1000, "stepMs": 500})
+    assert response.status_code == 200, response.text
+    assert response.json()["keyframes"] >= 2
+
+
 def test_autodetect_video_builds_tracks(client, make_video, monkeypatch):
     from app.services import platform_ai
 

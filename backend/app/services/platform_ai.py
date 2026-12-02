@@ -373,7 +373,8 @@ def propagate_track(
     if to_ms <= from_ms:
         raise PlatformError("'toMs' must be after 'fromMs'")
     rows = conn.execute(
-        "SELECT * FROM annotations WHERE image_id = ? AND track_id = ? ORDER BY timestamp_ms", (image_id, track_id)
+        "SELECT * FROM annotations WHERE image_id = ? AND (track_id = ? OR (track_id IS NULL AND id = ?)) ORDER BY timestamp_ms",
+        (image_id, track_id, track_id),
     ).fetchall()
     sources = [r for r in rows if r["timestamp_ms"] is not None and r["timestamp_ms"] <= from_ms]
     if not sources:
