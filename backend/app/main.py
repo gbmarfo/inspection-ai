@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import DIST_DIR, PUBLIC_DIR
 from .database import get_connection, init_database
-from .routers import asset_classes, assets, folders, images, models, overview, reports, service_requests
+from .routers import asset_classes, assets, folders, images, models, overview, platform, reports, service_requests
 from .services.training import stop_all_training_timers
 from .storage import MinioStorage, storage
 
@@ -57,6 +57,7 @@ app.include_router(asset_classes.router)
 app.include_router(models.router)
 app.include_router(reports.router)
 app.include_router(service_requests.router)
+app.include_router(platform.router)
 
 if PUBLIC_DIR.exists():
     app.mount("/assets", StaticFiles(directory=PUBLIC_DIR / "assets"), name="assets")

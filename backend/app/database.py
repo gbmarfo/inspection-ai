@@ -132,18 +132,22 @@ def init_database() -> None:
         _migrate_media(conn)
         _migrate_inspection_schedules(conn)
         _migrate_asset_classes(conn)
+        _migrate_platform(conn)
         from .seed import ensure_sample_schedules, ensure_sample_video
         from .services.asset_classes import ensure_sample_asset_classes
+        from .services.platform import ensure_sample_platform_projects
 
         ensure_sample_video(conn)
         ensure_sample_schedules(conn)
         ensure_sample_asset_classes(conn)
+        ensure_sample_platform_projects(conn)
         count = conn.execute("SELECT COUNT(*) FROM images").fetchone()[0]
         if count == 0:
             from .seed import seed_database
 
             seed_database(conn)
             ensure_sample_asset_classes(conn)
+            ensure_sample_platform_projects(conn)
 
 
 def _migrate_folders(conn: sqlite3.Connection) -> None:
@@ -272,3 +276,47 @@ def _migrate_service_requests(conn: sqlite3.Connection) -> None:
         )
         """
     )
+
+
+def _migrate_platform(conn: sqlite3.Connection) -> None:
+    """Annotation platform: projects, label taxonomies, work items and track metadata."""
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS ap_projects (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          description TEXT,
+          task_type TEXT NOT NULL DEFAULT 'mixed',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS ap_labels (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          color TEXT NOT NULL,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          UNIQUE (project_id, name),
+          FOREIGN KEY (project_id) REFERENCES ap_projects(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS ap_items (
+          image_id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'todo',
+          added_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (image_id) REFERENCES images(id) ON DELETE CASCADE,
+          FOREIGN KEY (project_id) REFERENCES ap_projects(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_ap_items_project ON ap_items(project_id);
+        """
+    )
+    annotation_cols = {row[1] for row in conn.execute("PRAGMA table_info(annotations)")}
+    if "track_id" not in annotation_cols:
+        conn.execute("ALTER TABLE annotations ADD COLUMN track_id TEXT")
+    if "outside" not in annotation_cols:
+        conn.execute("ALTER TABLE annotations ADD COLUMN outside INTEGER NOT NULL DEFAULT 0")
+    if "confidence" not in annotation_cols:
+        conn.execute("ALTER TABLE annotations ADD COLUMN confidence REAL")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_annotations_track ON annotations(track_id)")

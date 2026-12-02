@@ -38,8 +38,15 @@ def map_annotation(row: Any) -> dict[str, Any]:
     }
     if points is not None:
         annotation["points"] = points
-    if "timestamp_ms" in _row_keys(row) and row["timestamp_ms"] is not None:
+    keys = _row_keys(row)
+    if "timestamp_ms" in keys and row["timestamp_ms"] is not None:
         annotation["timestampMs"] = row["timestamp_ms"]
+    if "track_id" in keys and row["track_id"]:
+        annotation["trackId"] = row["track_id"]
+    if "outside" in keys and row["outside"]:
+        annotation["outside"] = True
+    if "confidence" in keys and row["confidence"] is not None:
+        annotation["confidence"] = row["confidence"]
     return annotation
 
 

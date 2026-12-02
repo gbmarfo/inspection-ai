@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from ..database import get_connection
 from ..mappers import get_all_images, get_image_by_id
 from ..services.inference import run_mock_inference
+from ..services.platform import touch_item
 from ..services.interactive_segment import InteractiveSegmentError, run_interactive_segmentation
 from ..services.video_frames import FrameExtractionError, extract_annotated_frames
 from ..storage import MinioStorage, storage
@@ -30,6 +31,9 @@ class BoundingBoxBody(BaseModel):
     height: float
     points: Optional[list[list[float]]] = None
     timestampMs: Optional[int] = None
+    trackId: Optional[str] = None
+    outside: Optional[bool] = False
+    confidence: Optional[float] = None
     aiGenerated: Optional[bool] = False
     faultHighlight: Optional[bool] = False
     defaultSelected: Optional[bool] = False
@@ -46,6 +50,7 @@ class AnnotationPatch(BaseModel):
     height: Optional[float] = None
     points: Optional[list[list[float]]] = None
     timestampMs: Optional[int] = None
+    outside: Optional[bool] = None
 
 
 class InferRequest(BaseModel):
@@ -89,6 +94,7 @@ async def upload_images(
     folderId: Optional[str] = Form(None),
     assetId: Optional[str] = Form(None),
     structureId: Optional[str] = Form(None),
+    runInference: bool = Form(True),
 ):
     if not files:
         raise HTTPException(status_code=400, detail="No files uploaded")
@@ -145,7 +151,7 @@ async def upload_images(
                     media_type,
                 ),
             )
-            if media_type == "image":
+            if media_type == "image" and runInference:
                 run_mock_inference(conn, image_id)
             conn.commit()
             image = get_image_by_id(conn, image_id)
@@ -307,8 +313,8 @@ def create_annotation(image_id: str, box: BoundingBoxBody):
         conn.execute(
             """INSERT INTO annotations
                (id, image_id, label, classification, severity, status, x, y, width, height, points,
-                ai_generated, fault_highlight, default_selected, timestamp_ms)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                ai_generated, fault_highlight, default_selected, timestamp_ms, track_id, outside, confidence)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 annotation_id,
                 image_id,
@@ -325,8 +331,12 @@ def create_annotation(image_id: str, box: BoundingBoxBody):
                 1 if box.faultHighlight else 0,
                 1 if box.defaultSelected else 0,
                 box.timestampMs,
+                box.trackId,
+                1 if box.outside else 0,
+                box.confidence,
             ),
         )
+        touch_item(conn, image_id)
         conn.commit()
         return get_image_by_id(conn, image_id)
     finally:
@@ -349,7 +359,8 @@ def update_annotation(image_id: str, annotation_id: str, patch: AnnotationPatch)
                    width = COALESCE(?, width),
                    height = COALESCE(?, height),
                    points = COALESCE(?, points),
-                   timestamp_ms = COALESCE(?, timestamp_ms)
+                   timestamp_ms = COALESCE(?, timestamp_ms),
+                   outside = COALESCE(?, outside)
                WHERE id = ? AND image_id = ?""",
             (
                 patch.classification,
@@ -362,10 +373,12 @@ def update_annotation(image_id: str, annotation_id: str, patch: AnnotationPatch)
                 patch.height,
                 points_json,
                 patch.timestampMs,
+                None if patch.outside is None else int(patch.outside),
                 annotation_id,
                 image_id,
             ),
         )
+        touch_item(conn, image_id)
         conn.commit()
         return get_image_by_id(conn, image_id)
     finally:
@@ -379,6 +392,7 @@ def delete_annotation(image_id: str, annotation_id: str):
         conn.execute(
             "DELETE FROM annotations WHERE id = ? AND image_id = ?", (annotation_id, image_id)
         )
+        touch_item(conn, image_id)
         conn.commit()
         return get_image_by_id(conn, image_id)
     finally:
